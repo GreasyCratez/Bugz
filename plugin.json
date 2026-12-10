@@ -1,0 +1,28 @@
+{
+  "name": "Bugz",
+  "manufacturer": "GreasyCratez",
+  "version": "0.1.4",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "Bugz",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "BUGZ",
+  "knobs": [
+    { "parameter": 1, "label": "Mode" },
+    { "parameter": 3, "label": "B" },
+    { "parameter": 6, "label": "Mix" }
+  ],
+  "shiftKnobs": [
+    { "parameter": 4, "label": "X" },
+    { "parameter": 5, "label": "Y" },
+    { "parameter": 2, "label": "Samp" }
+  ],
+  "file32": "VST/bugz-arm32.so",
+  "file64": "VST/bugz-arm64.so",
+  "description": "A six-mode glitch and mangling effect with a mini-sequencer: STRETCH (a replaying buffer with feedback), AIR (a grainy lo-fi reverb), RING (a ring modulator with random dial tones), CUBE (cubic fuzz and a resonant filter), FREQ (a frequency shifter with delay feedback) and WAVE (chorus, flange and FM), plus a sample crusher, a pitch shifter, tone, a four-step sequencer that drives any knob, MPC tempo sync and a BENT page of circuit bends.",
+  "author": "GreasyCratez",
+  "url": "",
+  "license": "MIT"
+}
