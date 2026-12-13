@@ -7,7 +7,7 @@ tones, CUBE cubic fuzz with a resonant filter, FREQ a frequency shifter with del
 modulator. Every mode runs through a sample crusher, a pitch shifter and a tone control, and a four-step sequencer can drive
 any knob. It adds MPC tempo sync for the sequencer and a BENT page of circuit bends.
 
-- uid `Bugz`, version 0.1.4, effect (stereo in / stereo out), BENT rev GC-46 (turquoise board, a beetle in the copper).
+- uid `Bugz`, version 0.1.5, effect (stereo in / stereo out), BENT rev GC-46 (turquoise board, a beetle in the copper).
 - Needs MPC OS 3.10.1 or later with External Plugin Support on. On the MPC Sample it runs as Knob FX (see below).
 
 ## Controls
@@ -157,6 +157,7 @@ All GreasyCratez plugins: [greasy.wtf/cratez](https://greasy.wtf/cratez).
 
 ## Changes
 
+* **0.1.5** (2026-12-12): Picking a preset in the MPC's PRESET menu now moves the knobs on the screen to the preset's values. Before, the sound changed but the knobs kept showing the old settings. Sound and parameters unchanged.
 * **0.1.4** (2026-12-10): first public release. Status LEDs glow when on and stay dark when off (skin only).
 
 ## Licence
