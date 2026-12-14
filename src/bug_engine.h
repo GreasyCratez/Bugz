@@ -98,7 +98,8 @@ inline float fastSin(const float* tab, float ph)       // ph in [0,1)
     const float x = ph * 2048.0f;
     const int i = (int)x;
     const float f = x - (float)i;
-    return tab[i] + (tab[i + 1] - tab[i]) * f;
+    const int j = i & 2047;                             // never index outside the table, whatever the phase
+    return tab[j] + (tab[j + 1] - tab[j]) * f;
 }
 inline float fastCos(const float* tab, float ph) { ph += 0.25f; if (ph >= 1.0f) ph -= 1.0f; return fastSin(tab, ph); }
 
@@ -445,9 +446,11 @@ private:
                     if (ringT_ * rrate >= 1.0f) { ringT_ = 0.0f; ringRand_ = rngA_.bi(); }
                 }
                 else ringRand_ = 0.0f;
-                ringTgt_ = ringHzT_ * std::pow(2.0f, roct * ringRand_);
+                // the random jump can reach 5 kHz x 2^4 = 80 kHz: keep the carrier under Nyquist, and wrap the phase
+                // fully, since a step over a whole cycle left it above 1 and read past the sine table (a crash)
+                ringTgt_ = std::min(ringHzT_ * std::pow(2.0f, roct * ringRand_), 0.45f * fs_);
                 ringF_ += (ringTgt_ - ringF_) * 0.01f;
-                ringPh_ += ringF_ / fs_; if (ringPh_ >= 1.0f) ringPh_ -= 1.0f;
+                ringPh_ += ringF_ / fs_; ringPh_ -= std::floor(ringPh_);
                 const float y = x * fastSin(tab, ringPh_) * 1.4f;
                 wl = wr = y;
                 break;
@@ -475,7 +478,7 @@ private:
                 float c1 = u, c2 = u;
                 for (int j = 0; j < 4; ++j) { c1 = h1_[j].run(c1); c2 = h2_[j].run(c2); }
                 const float re = hDel_; hDel_ = c1;          // path 1 is delayed one sample against path 2 (90 degrees apart)
-                shPh_ += shHz / fs_; if (shPh_ >= 1.0f) shPh_ -= 1.0f; else if (shPh_ < 0.0f) shPh_ += 1.0f;
+                shPh_ += shHz / fs_; shPh_ -= std::floor(shPh_);
                 const float sh = re * fastCos(tab, shPh_) + c2 * fastSin(tab, shPh_);
                 fd_[(size_t)fdW_] = sh;
                 fdW_ = (fdW_ + 1) & 65535;
@@ -484,7 +487,7 @@ private:
             }
             case 5:     // ---- WAVE
             {
-                wvPh_ += wHz / fs_; if (wvPh_ >= 1.0f) wvPh_ -= 1.0f;
+                wvPh_ += wHz / fs_; wvPh_ -= std::floor(wvPh_);
                 float ph2 = wvPh_ + 0.25f; if (ph2 >= 1.0f) ph2 -= 1.0f;
                 const float d0 = wcenter + wswing * fastSin(tab, wvPh_);
                 const float d1 = wcenter + wswing * fastSin(tab, ph2);
