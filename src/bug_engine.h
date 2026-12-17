@@ -506,7 +506,7 @@ private:
                 if (bRot > 0.0f && rngA_.uni() < bRot * bRot * 0.002f)
                 {
                     const int bit = 7 + (int)(rngA_.uni() * 7.0f);
-                    auto flip = [&](float v) { int q = (int)std::lround(std::clamp(v, -1.0f, 1.0f) * 32767.0f); q ^= (1 << bit); return (float)q / 32767.0f; };
+                    auto flip = [&](float v) { int s16 = (int)std::lround(std::clamp(v, -1.0f, 1.0f) * 32767.0f); s16 ^= (1 << bit); return (float)s16 / 32767.0f; };
                     wl = flip(wl); wr = flip(wr);
                 }
                 if (bLeak > 0.0f)
