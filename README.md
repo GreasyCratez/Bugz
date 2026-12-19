@@ -1,5 +1,7 @@
 # Bugz
 
+![Bugz](docs/screenshots/bugz.png)
+
 A six-mode glitch and mangling effect with a mini-sequencer, for Akai MPC standalones. Modelled on the Syntax Error 2
 pedal by Alexander Pedals (a GreasyCratez recreation: our own code, no brand, logo, text or artwork of the original anywhere in
 the plugin). STRETCH replays a buffer with feedback, AIR is a grainy lo-fi reverb, RING a ring modulator with random dial
