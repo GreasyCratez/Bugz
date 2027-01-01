@@ -9,7 +9,7 @@ tones, CUBE cubic fuzz with a resonant filter, FREQ a frequency shifter with del
 modulator. Every mode runs through a sample crusher, a pitch shifter and a tone control, and a four-step sequencer can drive
 any knob. It adds MPC tempo sync for the sequencer and a BENT page of circuit bends.
 
-- uid `Bugz`, version 0.2.0, effect (stereo in / stereo out), BENT rev GC-46 (turquoise board, a beetle in the copper).
+- uid `Bugz`, version 0.2.1, effect (stereo in / stereo out), BENT rev GC-46 (turquoise board, a beetle in the copper).
 - Needs MPC OS 3.10.1 or later with External Plugin Support on. On the MPC Sample it runs as Knob FX (see below).
 
 ## Controls
@@ -158,6 +158,7 @@ The plugins are free. [Leave a tip](https://ko-fi.com/greazy).
 
 ## Changes
 
+* **0.2.1** (2027-01-01, tested on the MPC Key 61): skin only. The PEDAL, ALT and SEQ pages lie on a butcher-block desk with wood showing all round: the pedal at 95 %, the control deck a sheet beside it (tools/desk_wood.py, tools/render_pedal.py --desk). BENT, sound, parameters and Q-Link order unchanged.
 * **0.2.0** (2026-12-14, tested on the MPC Key 61 2026-12-17): fixes a crash in RING mode at high carrier settings (the sine table was read out of range). New 3D skin, built like Howlz and Junkz: the pedal is a path-traced, tilted perspective plate on the left (tools/render_pedal.py in Blender; live pointers on its six knobs, two LEDs, touch areas over its footswitches) and the Q-Link columns live on a control deck on the right (A B X Y; MODE MIX and the two footswitches; on SEQ also SPACE TARGET PATTERN SYNC and the TRIG keys). The live display and the MODE list moved onto the deck. The Greasy.wtf mark replaces the GREASY / CRATEZ lettering under the display. Skin only: sound, parameters and Q-Link order unchanged; the Q-Link frames now sit on the deck's columns. The build never calls Blender (tools/chassis/ holds the baked plates; tools/export_print.py, render_pedal.py, render3d.py and pack_chassis.py remake them).
 * **0.1.5** (2026-12-12): Picking a preset in the MPC's PRESET menu now moves the knobs on the screen to the preset's values. Before, the sound changed but the knobs kept showing the old settings. Sound and parameters unchanged.
 * **0.1.4** (2026-12-10): first public release. Status LEDs glow when on and stay dark when off (skin only).

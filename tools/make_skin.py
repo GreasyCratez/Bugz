@@ -100,7 +100,6 @@ WHITE = (238, 235, 228)                           # a soft paper white, not pure
 LED_ON = (204, 216, 132)
 OLED_INK = (208, 214, 210)                        # lit display pixels
 OLED_BLACK = (8, 8, 11)
-PAGE_TOP, PAGE_BOT = (112, 114, 119), (72, 74, 79)   # the page behind the two boxes
 W, HT = 1280, 628
 SS = 3                                            # supersampling of every hardware piece
 AS = 3                                            # supersampling of the printed art
@@ -1068,13 +1067,23 @@ def draw_outboard(im, page):
             out_label(im, nm, CX_D, cy + OB_KNOB // 2 + OB_NAME_DY, 19)
 
 
-def page_backdrop():
-    yy, xx = np.mgrid[0:HT, 0:W].astype(np.float32)
-    t = (yy / HT)[..., None]
-    a = np.array(PAGE_TOP, dtype=np.float32)[None, None, :] * (1 - t) + np.array(PAGE_BOT, dtype=np.float32)[None, None, :] * t
-    a = a * (1.0 - 0.22 * ((xx / W - 0.5) ** 2 + (yy / HT - 0.5) ** 2))[..., None]
-    a += np.random.default_rng(3).normal(0.0, 0.9, (HT, W, 1)).astype(np.float32)
-    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
+def desk_bg():
+    """Behind everything: the butcher-block desk, lit like the pedal (render_pedal.py --desk)."""
+    im = Image.open(os.path.join(HERE, "chassis", "desk.png")).convert("RGBA")
+    if im.size != (W, HT):
+        raise ValueError("tools/chassis/desk.png must be %dx%d" % (W, HT))
+    return im
+
+
+def lay_panel(im, pan, x, y):
+    """The deck lying on the desk: a tight contact shadow and a wider soft one, thrown right and down like the
+    pedal's (the key light is up and to the left)."""
+    a = pan.getchannel("A")
+    for dx, dy, blur, alpha in ((2, 3, 2.5, 150), (7, 10, 13, 115)):
+        sh = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        sh.paste((18, 10, 4, alpha), (x + dx, y + dy), a)
+        im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(blur)))
+    im.alpha_composite(pan, (x, y))
 
 
 def deck_panel(w, h, seed=9):
@@ -1104,18 +1113,18 @@ PEDAL_DECK = ["A = SAMP, CRUSHER", "B X Y = MODE'S OWN 3"]
 
 def draw_deck(im, page):
     x0, y0, w, h = DECK
-    im.alpha_composite(deck_panel(w, h), (x0, y0))
+    lay_panel(im, deck_panel(w, h), x0, y0)
     k = SS
     names = deck_names(page)
     for col, ttl in zip(("A", "B", "D"), deck_titles(page)):
-        place(im, text_img(ttl, font(FONT_SEMI, 15 * k), mix(RED, WHITE, 0.25), track=1.4 * k), D_COLX[col], 36, k)
+        place(im, text_img(ttl, font(FONT_SEMI, 15 * k), mix(RED, WHITE, 0.25), track=1.4 * k), D_COLX[col], MARGIN + 30, k)
     # names under the knobs and footswitches
     for wd in page_widgets(page):
         col = wd.get("col")
         if col not in names:
             continue
         if wd["kind"] == "knob":
-            r = (wd["cy"] - D_KNOB // 2 - D_ROWS[0]) // 140
+            r = (wd["cy"] - D_KNOB // 2 - D_ROWS[0]) // D_PITCH
             nm = names[col][r]
             cy = wd["cy"] + D_KNOB // 2 + D_NAME_DY
         elif wd["kind"] == "stomp":
@@ -1128,17 +1137,17 @@ def draw_deck(im, page):
     ink = rgba(OLED_INK)
     dim = rgba(mix(OLED_INK, OLED_BLACK, 0.38))
     if page == "PEDAL":
-        recess(im, THIRD_X + 11, 56, OLED[2], OLED[3], 9)
-        im.alpha_composite(page_oled("PEDAL", 0), (THIRD_X + 11, 56))
+        recess(im, THIRD_X + 11, 64, OLED[2], OLED[3], 9)
+        im.alpha_composite(page_oled("PEDAL", 0), (THIRD_X + 11, 64))
         n = len(PEDAL_DECK)
 
         def txt(d, kk):
             for j, t in enumerate(PEDAL_DECK):
                 px_text(d, 14, 12 + j * 24, t, 2, ink if j == 0 else dim, kk)
-        recess(im, THIRD_X, 500, 258, 70, 9)
-        im.alpha_composite(glass(258, 70, txt, r=9), (THIRD_X, 500))
+        recess(im, THIRD_X, 498, 258, 70, 9)
+        im.alpha_composite(glass(258, 70, txt, r=9), (THIRD_X, 498))
         place(im, text_img("MODE: TAP ONE, OR TURN THE KNOB", font(FONT_SEMI, 14 * k), mix(RED, WHITE, 0.25), track=0.8 * k),
-              THIRD_X + 129, 177, k)
+              THIRD_X + 129, 183, k)
     elif page == "ALT":
         def draw(d, kk):
             px_text(d, 14, 14, "THE ALT PAGE", 3, ink, kk)
@@ -1156,15 +1165,15 @@ def draw_deck(im, page):
                     continue
                 px_text(d, 14, yy, t, 2, ink if yy < 280 else dim, kk)
                 yy += 23
-        recess(im, THIRD_X, 56, 258, 420, 10)
-        im.alpha_composite(glass(258, 420, draw, r=10), (THIRD_X, 56))
+        recess(im, THIRD_X, 64, 258, 420, 10)
+        im.alpha_composite(glass(258, 420, draw, r=10), (THIRD_X, 64))
     else:
-        place(im, text_img("TRIG", font(FONT_SEMI, 15 * k), mix(RED, WHITE, 0.25), track=1.4 * k), 1211, 36, k)
-        place(im, text_img("= CONTROL KEY", font(FONT_SEMI, 12 * k), mix(OLED_INK, OLED_BLACK, 0.3), track=0.6 * k), 1211, 342, k)
+        place(im, text_img("TRIG", font(FONT_SEMI, 15 * k), mix(RED, WHITE, 0.25), track=1.4 * k), TRIG_X + TRIG_W // 2, MARGIN + 30, k)
+        place(im, text_img("= CONTROL KEY", font(FONT_SEMI, 12 * k), mix(OLED_INK, OLED_BLACK, 0.3), track=0.6 * k), TRIG_X + TRIG_W // 2, 356, k)
 
 
 def draw_page(page, mode=0):
-    im = page_backdrop()
+    im = desk_bg()
     plate = chassis("plate_%s.png" % page.lower())
     im.alpha_composite(plate)
     draw_deck(im, page)
@@ -1281,14 +1290,28 @@ TOP_PARAMS = {"PEDAL": ("A Samp", "B Param 1", "X Param 2", "Y Param 3"), "ALT":
 with open(os.path.join(HERE, "chassis", "anchors.json"), encoding="utf-8") as _f:
     ANCH = json.load(_f)
 FACE_S = 80                                       # a pedal knob's film strip cell (pointer only)
-DECK = (636, 8, 636, 612)                         # x, y, w, h
+# 0.2.1: the pedal and the deck lie on a butcher-block desk (tools/desk_wood.py, chassis/desk.png; handbook
+# desk-and-margins.md): draw order desk, pedal plate, deck with its shadows and print.
+MARGIN, GAP = 26, 22                              # wood round the deck; wood between pedal and deck
+
+
+def _pedal_right():
+    """The pedal's right-most solid pixel on the screen, read off the plate."""
+    a = np.asarray(Image.open(os.path.join(HERE, "chassis", "plate_pedal.png")).convert("RGBA"))[..., 3]
+    return int(np.where((a > 200).any(axis=0))[0].max())
+
+
+DECK_X = _pedal_right() + GAP
+DECK = (DECK_X, MARGIN, W - MARGIN - DECK_X, HT - 2 * MARGIN)     # x, y, w, h
 D_KNOB = 68
-D_ROWS = (56, 196, 336, 476)                      # top of each deck row
-D_COLX = {"A": 747, "B": 907, "D": 1067}          # centre x of each Q-Link column (cells 150 wide)
+D_PITCH = 126
+D_ROWS = tuple(MARGIN + 50 + D_PITCH * i for i in range(4))     # top of each deck row
+D_COLX = {"A": DECK_X + 113, "B": DECK_X + 279, "D": DECK_X + 445}          # centre x of each Q-Link column (cells 150 wide)
 D_NAME_DY, D_PILL_DY = 15, 26
 D_STOMP = 92
 D_STOMP_BOX = 112                                 # a stomp cell: the switch and its name
-THIRD_X = 1002                                    # the area right of the Q-Link columns
+THIRD_X = DECK_X + 370                            # the area right of the Q-Link columns
+TRIG_X, TRIG_W = DECK_X + 532, 96                 # the TRIG keys, right of the third column on SEQ
 
 
 def face_origin(name):
@@ -1375,9 +1398,9 @@ def page_widgets(page):
     for r, (p, img) in zip((2, 3), (("Run", "stomp_l"), ("Engage", "stomp_r"))):
         wg.append(dict(kind="stomp", param=p, cx=D_COLX["B"], cy=D_ROWS[r] + D_STOMP // 2, size=D_STOMP, boxh=D_STOMP_BOX, img=img, col="B"))
     if page == "PEDAL":
-        wg.append(dict(kind="oled", param="Mode", x=THIRD_X + 11, y=56, w=OLED[2], h=OLED[3], strip="oled_pedal.png", frames=6, col=""))
+        wg.append(dict(kind="oled", param="Mode", x=THIRD_X + 11, y=64, w=OLED[2], h=OLED[3], strip="oled_pedal.png", frames=6, col=""))
         for k in range(6):
-            wg.append(dict(kind="pill", param="Mode", idx=k, n=6, x=THIRD_X, y=192 + k * 48, w=258, h=42, img="pill_mode_%d" % k,
+            wg.append(dict(kind="pill", param="Mode", idx=k, n=6, x=THIRD_X, y=196 + k * 48, w=258, h=42, img="pill_mode_%d" % k,
                            text=MODES[k], col=""))
     if page == "SEQ":
         for r, p in enumerate(("Space", "Target", "Pattern")):
@@ -1386,7 +1409,7 @@ def page_widgets(page):
         wg.append(dict(kind="pill", param="Sync", idx=1, n=1, x=D_COLX["D"] - 70, y=D_ROWS[3] + 30, w=140, h=48, img="pill_sync",
                        text="SYNC MPC", solid=True, col="D"))
         for k, t in enumerate(("STEP", "ONE", "MOM", "TOGG")):
-            wg.append(dict(kind="pill", param="Trig", idx=k, n=4, x=1160, y=96 + k * 60, w=102, h=52, img="pill_trig_%d" % k, text=t, col=""))
+            wg.append(dict(kind="pill", param="Trig", idx=k, n=4, x=TRIG_X, y=106 + k * 60, w=TRIG_W, h=52, img="pill_trig_%d" % k, text=t, col=""))
     return wg
 
 
@@ -1437,7 +1460,7 @@ def build_tui(pages, cell_defs):
     tabs = []
     for i, pg in enumerate(("PEDAL", "ALT", "SEQ")):
         tabs.append(obj(("version", 1), ("tabName", pg), ("fnKeyIndex", i), ("fnKeySubIndex", 0),
-                        ("componentDefinition", component_definition([], children_for(page_widgets(pg)), "ff141416", bg_image="bg_%s.png" % pg.lower())),
+                        ("componentDefinition", component_definition([], children_for(page_widgets(pg)), "ff5e4330", bg_image="bg_%s.png" % pg.lower())),
                         ("qlinkBoundsData", page_qrects(pg))))
     tabs.append(obj(("version", 1), ("tabName", "BENT"), ("fnKeyIndex", 3), ("fnKeySubIndex", 0),
                     ("componentDefinition", component_definition([], bchildren, "ff141416", bg_image="bg_bent.png")),

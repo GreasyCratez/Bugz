@@ -1,6 +1,7 @@
-"""Bugz pedal bake (Blender 5.x):  blender -b -P tools/render_pedal.py [-- --draft] [--key=1.0]
+"""Bugz pedal bake (Blender 5.x):  blender -b -P tools/render_pedal.py [-- --draft] [--page=pedal|alt|seq] [--desk] [--dry] [--key=1.0]
 
-After python tools/export_print.py. The normal MPC build uses this script's checked-in results in tools/chassis/:
+After python tools/export_print.py and python tools/desk_wood.py. --desk renders the butcher-block desk alone
+under the same camera and lights (desk.png, the page background); --dry only prints where the box lands. The normal MPC build uses this script's checked-in results in tools/chassis/:
 plate_<page>.png (the pedal, 1280 x 628, transparent round it, on the left of the screen) and anchors.json (where every live
 control landed on the screen). All geometry, materials and lighting are original; positions are in inches (face_geom.py).
 Camera: perspective, tilted 21 degrees, as the Howlz / Junkz plates.
@@ -22,6 +23,8 @@ import face_geom as G  # noqa: E402
 CH = TOOLS / "chassis"
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 DRAFT = "--draft" in ARGS
+DESK = "--desk" in ARGS          # the desk alone (desk.png)
+DRY = "--dry" in ARGS            # print the framing, render nothing
 KEY = float(next((a.split("=")[1] for a in ARGS if a.startswith("--key=")), "1.0"))
 SW, SH = 1280, 628
 PX = 0.01
@@ -111,11 +114,48 @@ def area(name, loc, power, color, size, size_y, aim=(0, 0, 0)):
 KEY = float(next((a.split("=")[1] for a in ARGS if a.startswith("--key=")), "1.0"))
 
 
-def catcher(z=0.0):
+TABLE_W, TABLE_H, TABLE_CX = 18.0, 10.0, 3.0   # the desk in inches; CX = where the shifted camera looks
+
+
+def desk(z=0.0):
+    """The desk: an oiled butcher-block top (tools/desk_wood.py). Under the pedal it is the shadow catcher, so the plate
+    carries the pedal's real shadow; with --desk it is rendered by itself, as the page background."""
+    m = bpy.data.materials.new("Butcher block")
+    m.use_nodes = True
+    nt = m.node_tree
+    wb = nt.nodes["Principled BSDF"]
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Location"].default_value = (0.5 - TABLE_CX / TABLE_W - 0.08, 0.452, 0)   # slid: no stave joint mid-page
+    mp.inputs["Scale"].default_value = (1.0 / TABLE_W, 1.0 / TABLE_H, 1)
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    imgs = []
+    for fn in ("desk_albedo.png", "desk_height.png"):
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = bpy.data.images.load(str(CH / fn))
+        t.interpolation = "Cubic"
+        nt.links.new(mp.outputs["Vector"], t.inputs["Vector"])
+        imgs.append(t)
+    imgs[1].image.colorspace_settings.name = "Non-Color"
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.22
+    bump.inputs["Distance"].default_value = 0.012
+    rough = nt.nodes.new("ShaderNodeMapRange")       # pores and seams stay matt, the sanded wood takes the oil
+    rough.inputs["To Min"].default_value = 0.68
+    rough.inputs["To Max"].default_value = 0.50
+    nt.links.new(imgs[0].outputs["Color"], wb.inputs["Base Color"])
+    nt.links.new(imgs[1].outputs["Color"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], wb.inputs["Normal"])
+    nt.links.new(imgs[1].outputs["Color"], rough.inputs["Value"])
+    nt.links.new(rough.outputs["Result"], wb.inputs["Roughness"])
+    wb.inputs["Coat Weight"].default_value = 0.10
+    wb.inputs["Coat Roughness"].default_value = 0.34
     bpy.ops.mesh.primitive_plane_add(size=80, location=(0, 0, z))
     o = bpy.context.object
-    o.name = "Shadow floor"
-    o.is_shadow_catcher = True
+    o.name = "Desk"
+    o.data.materials.append(m)
+    o.is_shadow_catcher = not DESK
+    return o
 
 
 def srgb(c):
@@ -263,13 +303,13 @@ make_materials()
 lights()
 H = G.PED_H
 TILT = math.radians(float(next((a.split("=")[1] for a in ARGS if a.startswith("--tilt=")), "21")))
-DIST = float(next((a.split("=")[1] for a in ARGS if a.startswith("--dist=")), "21.5"))
+DIST = float(next((a.split("=")[1] for a in ARGS if a.startswith("--dist=")), "22.63"))
 LENS = float(next((a.split("=")[1] for a in ARGS if a.startswith("--lens=")), "70"))
-SHX = float(next((a.split("=")[1] for a in ARGS if a.startswith("--shx=")), "0.26"))
+SHX = float(next((a.split("=")[1] for a in ARGS if a.startswith("--shx=")), "0.2647"))
 SHY = float(next((a.split("=")[1] for a in ARGS if a.startswith("--shy=")), "0.0"))
 PAGE = next((a.split("=")[1] for a in ARGS if a.startswith("--page=")), "pedal")
 
-catcher(0.0)
+desk_ob = desk(0.0)
 face = box_material("Pedal " + PAGE, CH / ("print_%s.png" % PAGE), CH / ("mask_%s.png" % PAGE), G.PED_W, G.PED_L)
 box("Die-cast box", (0, 0, H / 2), (G.PED_W, G.PED_L, H), face, 0.14, 12)
 box("Base plate", (0, 0, 0.012), (G.PED_W - 0.03, G.PED_L - 0.03, 0.05), black, 0.01)
@@ -335,7 +375,16 @@ for name, (fx, fy) in fsa.items():
 corners = [pixel((sx * G.PED_W / 2, sy * G.PED_L / 2, z)) for sx in (-1, 1) for sy in (-1, 1) for z in (0, H)]
 layout["box"] = [min(c[0] for c in corners), min(c[1] for c in corners), max(c[0] for c in corners), max(c[1] for c in corners)]
 print("BOX", layout["box"])
-if PAGE == "pedal" or True:
+if DRY:
+    sys.exit(0)
+if DESK:
+    for o in sc.objects:
+        if o.type == "MESH" and o is not desk_ob:
+            o.hide_render = True
+    sc.render.film_transparent = False
+    sc.render.image_settings.color_mode = "RGB"
+    sc.render.filepath = str(CH / ("desk%s.png" % ("_draft" if DRAFT else "")))
+else:
     (CH / "anchors.json").write_text(json.dumps(layout, indent=1) + "\n")
-sc.render.filepath = str(CH / ("plate_%s%s.png" % (PAGE, "_draft" if DRAFT else "")))
+    sc.render.filepath = str(CH / ("plate_%s%s.png" % (PAGE, "_draft" if DRAFT else "")))
 bpy.ops.render.render(write_still=True)
